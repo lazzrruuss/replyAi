@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ReplyAI — Your AI Reply Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #0c0b09;
+  --surface: #141210;
+  --surface2: #1c1a16;
+  --border: rgba(255,255,255,0.07);
+  --gold: #f0a500;
+  --gold-dim: rgba(240,165,0,0.1);
+  --gold-border: rgba(240,165,0,0.22);
+  --text: #e8e2d6;
+  --text-dim: #6a6050;
+  --text-mid: #a89880;
+  --green: #4daa6e;
+  --red: #d45050;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0.022;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background-size:200px;}
+.page-glow{position:fixed;top:-180px;left:50%;transform:translateX(-50%);width:600px;height:360px;background:radial-gradient(ellipse,rgba(240,165,0,0.06) 0%,transparent 70%);pointer-events:none;z-index:0;}
+
+/* ══ GATE ══ */
+#gate{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;}
+.gate-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:44px 36px;max-width:400px;width:100%;text-align:center;animation:fadeUp 0.4s ease;}
+.gate-logo{font-family:'Instrument Serif',serif;font-size:26px;letter-spacing:-0.02em;margin-bottom:28px;}
+.gate-logo span{color:var(--gold);}
+.gate-icon{font-size:38px;margin-bottom:16px;display:block;}
+.gate-title{font-family:'Instrument Serif',serif;font-size:24px;color:var(--text);margin-bottom:8px;}
+.gate-sub{font-size:12px;color:var(--text-dim);line-height:1.7;margin-bottom:24px;}
+.gate-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:9px;color:var(--text);font-family:'Syne',sans-serif;font-size:14px;letter-spacing:0.1em;padding:14px 16px;outline:none;text-align:center;text-transform:uppercase;transition:border-color 0.2s;margin-bottom:10px;}
+.gate-input:focus{border-color:var(--gold-border);}
+.gate-input.shake{animation:shake 0.3s ease;border-color:rgba(212,80,80,0.5);}
+.gate-err{font-size:11px;color:var(--red);margin-bottom:12px;min-height:16px;}
+.gate-btn{width:100%;background:var(--gold);color:#0c0b09;border:none;padding:14px;border-radius:9px;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.2s;letter-spacing:0.04em;}
+.gate-btn:hover{background:#fdb520;transform:translateY(-1px);}
+.gate-hint{margin-top:18px;font-size:11px;color:var(--text-dim);line-height:1.7;}
+.gate-hint a{color:var(--gold);text-decoration:none;}
+
+/* ══ APP ══ */
+#app{display:none;position:relative;z-index:1;}
+.page{max-width:680px;margin:0 auto;padding:0 20px 80px;}
+
+/* Header */
+header{padding:36px 0 28px;border-bottom:1px solid var(--border);margin-bottom:32px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.logo{font-family:'Instrument Serif',serif;font-size:22px;letter-spacing:-0.02em;}
+.logo span{color:var(--gold);}
+.tier-badge{font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;padding:5px 13px;border-radius:100px;}
+.tier-badge.starter{color:#a0c0ff;background:rgba(100,140,255,0.1);border:1px solid rgba(100,140,255,0.2);}
+.tier-badge.pro{color:var(--gold);background:var(--gold-dim);border:1px solid var(--gold-border);}
+.tier-badge.agency{color:#c0a0ff;background:rgba(160,100,255,0.1);border:1px solid rgba(160,100,255,0.2);}
+
+/* Usage bar */
+#usage-bar{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:24px;display:none;}
+.usage-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.usage-label{font-size:11px;color:var(--text-dim);letter-spacing:0.06em;}
+.usage-count{font-size:11px;font-weight:700;}
+.usage-count.ok{color:var(--green);}
+.usage-count.warn{color:var(--gold);}
+.usage-count.full{color:var(--red);}
+.usage-track{height:4px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden;}
+.usage-fill{height:100%;border-radius:2px;transition:width 0.4s ease;}
+.usage-fill.ok{background:var(--green);}
+.usage-fill.warn{background:var(--gold);}
+.usage-fill.full{background:var(--red);}
+
+/* Label */
+.label{font-size:10px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:var(--text-dim);margin-bottom:10px;}
+
+/* Tone grid */
+.tone-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:24px;}
+.tone-btn{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 8px 12px;cursor:pointer;transition:all 0.18s;font-family:'Syne',sans-serif;text-align:center;color:var(--text-dim);display:flex;flex-direction:column;align-items:center;gap:5px;}
+.tone-btn:hover{border-color:var(--gold-border);color:var(--text);background:var(--surface2);}
+.tone-btn.active{border-color:var(--gold);color:var(--gold);background:var(--gold-dim);}
+.tone-btn.locked-item{opacity:0.28;cursor:not-allowed;pointer-events:none;position:relative;}
+.tone-emoji{font-size:19px;line-height:1;}
+.tone-name{font-size:11px;font-weight:700;}
+.tone-desc{font-size:9px;color:var(--text-dim);line-height:1.3;}
+.tone-lock{font-size:9px;margin-top:1px;}
+
+/* Language */
+.lang-wrap{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:26px;}
+.lang-btn{background:var(--surface);border:1px solid var(--border);color:var(--text-dim);padding:7px 13px;border-radius:7px;cursor:pointer;transition:all 0.15s;font-family:'Syne',sans-serif;font-size:12px;font-weight:600;}
+.lang-btn:hover{border-color:var(--gold-border);color:var(--text);}
+.lang-btn.active{border-color:var(--gold);color:var(--gold);background:var(--gold-dim);}
+.lang-btn.locked-item{opacity:0.25;cursor:not-allowed;pointer-events:none;text-decoration:line-through;}
+
+/* Context (Pro/Agency) */
+#context-wrap{margin-bottom:24px;display:none;}
+.context-label-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+.pro-pip{font-size:9px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold);background:var(--gold-dim);border:1px solid var(--gold-border);padding:2px 8px;border-radius:100px;}
+.context-textarea{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'Syne',sans-serif;font-size:12px;padding:12px 14px;resize:none;outline:none;transition:border-color 0.2s;line-height:1.6;height:68px;}
+.context-textarea:focus{border-color:var(--gold-border);}
+.context-textarea::placeholder{color:var(--text-dim);font-size:12px;}
+
+/* Divider */
+.divider{border:none;border-top:1px solid var(--border);margin:4px 0 26px;}
+
+/* Input */
+.input-wrap{position:relative;margin-bottom:16px;}
+.app-textarea{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:'Syne',sans-serif;font-size:14px;padding:16px;resize:vertical;outline:none;transition:border-color 0.2s;line-height:1.7;min-height:120px;}
+.app-textarea:focus{border-color:var(--gold-border);}
+.app-textarea::placeholder{color:var(--text-dim);font-size:13px;}
+.char-count{position:absolute;bottom:12px;right:14px;font-size:10px;color:var(--text-dim);pointer-events:none;}
+
+/* Actions */
+.actions{display:flex;gap:10px;align-items:center;margin-bottom:26px;flex-wrap:wrap;}
+.generate-btn{background:var(--gold);color:#0c0b09;border:none;padding:13px 26px;border-radius:9px;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.2s;letter-spacing:0.04em;display:flex;align-items:center;gap:8px;}
+.generate-btn:hover{background:#fdb520;transform:translateY(-1px);box-shadow:0 6px 20px rgba(240,165,0,0.22);}
+.generate-btn:disabled{background:#2a2418;color:#4a4030;cursor:not-allowed;transform:none;box-shadow:none;}
+.regen-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text-mid);padding:13px 18px;border-radius:9px;font-family:'Syne',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.2s;display:none;}
+.regen-btn:hover{border-color:var(--gold-border);color:var(--gold);}
+.regen-btn:disabled{opacity:0.4;cursor:not-allowed;}
+.shortcut-hint{font-size:10px;color:var(--text-dim);letter-spacing:0.04em;}
+
+/* Spinner */
+.spinner{width:13px;height:13px;border:2px solid rgba(12,11,9,0.25);border-top-color:#0c0b09;border-radius:50%;animation:spin 0.7s linear infinite;flex-shrink:0;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* Error */
+.error-box{background:rgba(212,80,80,0.08);border:1px solid rgba(212,80,80,0.2);border-radius:10px;padding:13px 16px;font-size:13px;color:var(--red);margin-bottom:16px;display:none;}
+
+/* Limit wall */
+.limit-wall{background:rgba(212,80,80,0.06);border:1px solid rgba(212,80,80,0.18);border-radius:12px;padding:20px 18px;text-align:center;margin-bottom:20px;display:none;}
+.limit-wall h3{font-size:15px;color:var(--red);margin-bottom:6px;}
+.limit-wall p{font-size:12px;color:var(--text-dim);line-height:1.65;margin-bottom:14px;}
+.upgrade-btn-red{display:inline-block;background:var(--red);color:#fff;padding:9px 20px;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;letter-spacing:0.06em;}
+
+/* Reply card */
+.reply-card{background:var(--surface);border:1px solid var(--gold-border);border-radius:14px;overflow:hidden;animation:slideUp 0.3s ease;margin-bottom:16px;}
+.reply-card-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--gold-dim);}
+.reply-card-label{font-size:10px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:7px;}
+.reply-card-label::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold);animation:pulse 1.5s ease infinite;}
+.reply-actions{display:flex;gap:6px;}
+.icon-btn{background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--text-mid);padding:6px 11px;border-radius:6px;font-family:'Syne',sans-serif;font-size:11px;font-weight:600;cursor:pointer;transition:all 0.18s;}
+.icon-btn:hover{border-color:var(--gold-border);color:var(--gold);}
+.icon-btn.copied{color:var(--green);border-color:rgba(77,170,110,0.3);}
+.reply-body{padding:18px 20px;font-size:14px;line-height:1.85;color:var(--text);white-space:pre-wrap;min-height:80px;}
+.reply-edit-area{width:100%;background:transparent;border:none;outline:none;resize:none;font-family:'Syne',sans-serif;font-size:14px;line-height:1.85;color:var(--text);padding:18px 20px;min-height:140px;display:none;}
+.reply-footer{padding:10px 16px;border-top:1px solid var(--border);display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.reply-tag{font-size:10px;letter-spacing:0.06em;color:var(--text-dim);}
+.reply-tag+.reply-tag::before{content:'·';margin-right:8px;}
+
+/* History */
+.history-section{margin-top:36px;}
+.history-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.clear-btn{background:none;border:none;font-family:'Syne',sans-serif;font-size:10px;color:var(--text-dim);cursor:pointer;letter-spacing:0.06em;transition:color 0.2s;}
+.clear-btn:hover{color:var(--red);}
+.history-list{display:flex;flex-direction:column;gap:7px;}
+.history-item{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 15px;cursor:pointer;transition:all 0.18s;position:relative;overflow:hidden;}
+.history-item:hover{border-color:var(--gold-border);}
+.history-item::after{content:'↑ restore';position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--gold);letter-spacing:0.06em;opacity:0;transition:opacity 0.2s;}
+.history-item:hover::after{opacity:1;}
+.history-msg{font-size:12px;color:var(--text-dim);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:88%;}
+.history-meta{font-size:10px;color:#3a3020;display:flex;gap:10px;}
+
+/* Upgrade nudge */
+.upgrade-nudge{margin-top:28px;padding:16px 18px;background:rgba(240,165,0,0.05);border:1px solid var(--gold-border);border-radius:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.upgrade-nudge-text{font-size:12px;color:var(--text-mid);line-height:1.6;}
+.upgrade-nudge-text strong{color:var(--gold);display:block;margin-bottom:2px;font-size:13px;}
+.upgrade-link{background:var(--gold);color:#0c0b09;padding:9px 18px;border-radius:7px;font-size:11px;font-weight:700;text-decoration:none;white-space:nowrap;letter-spacing:0.04em;transition:background 0.2s;}
+.upgrade-link:hover{background:#fdb520;}
+
+/* Animations */
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+@keyframes slideUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-5px);}75%{transform:translateX(5px);}}
+
+/* Mobile */
+@media(max-width:600px){
+  header{padding:24px 0 20px;}
+  .tone-grid{grid-template-columns:repeat(2,1fr);}
+  .tone-desc{display:none;}
+  .generate-btn{width:100%;justify-content:center;}
+  .regen-btn{width:100%;justify-content:center;}
+  .actions{flex-direction:column;}
+  .shortcut-hint{display:none;}
+  .gate-card{padding:32px 20px;}
+  .upgrade-nudge{flex-direction:column;}
+  .upgrade-link{width:100%;text-align:center;}
+}
+@media(max-width:380px){
+  .lang-btn{font-size:11px;padding:6px 9px;}
+}
+</style>
+</head>
+<body>
+<div class="page-glow"></div>
+
+<!-- ══ GATE ══ -->
+<div id="gate">
+  <div class="gate-card">
+    <div class="gate-logo">Reply<span>AI</span></div>
+    <span class="gate-icon">🔐</span>
+    <div class="gate-title">Enter Your Access Code</div>
+    <p class="gate-sub">Enter the code from your Gumroad receipt to unlock your lifetime plan.</p>
+    <input id="gate-input" class="gate-input" type="text" placeholder="REPLY-XXXX-XXXX"
+      maxlength="20" autocomplete="off" spellcheck="false"
+      onkeydown="if(event.key==='Enter')checkCode()"
+      oninput="this.classList.remove('shake');document.getElementById('gate-err').textContent=''"/>
+    <div id="gate-err" class="gate-err"></div>
+    <button class="gate-btn" onclick="checkCode()">Unlock ReplyAI →</button>
+    <p class="gate-hint">No code yet? <a href="YOUR_GUMROAD_LINK" target="_blank">Get lifetime access →</a></p>
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div id="app">
+<div class="page">
+
+  <header>
+    <div class="logo">Reply<span>AI</span></div>
+    <div id="tier-badge" class="tier-badge"></div>
+  </header>
+
+  <!-- Usage bar (Starter only) -->
+  <div id="usage-bar">
+    <div class="usage-row">
+      <span class="usage-label">Daily Replies Used</span>
+      <span class="usage-count" id="usage-count-label"></span>
+    </div>
+    <div class="usage-track"><div class="usage-fill" id="usage-fill"></div></div>
+  </div>
+
+  <!-- Limit wall -->
+  <div class="limit-wall" id="limit-wall">
+    <h3>Daily limit reached 🔒</h3>
+    <p>You've used all 10 replies for today on the Starter plan.<br>Resets at midnight — or upgrade now for unlimited replies.</p>
+    <a href="YOUR_GUMROAD_PRO_LINK" class="upgrade-btn-red" target="_blank">Upgrade to Pro →</a>
+  </div>
+
+  <!-- Tone -->
+  <div class="label">Brand Tone</div>
+  <div class="tone-grid">
+    <button class="tone-btn active" data-tone="friendly" onclick="selectTone(this)">
+      <span class="tone-emoji">😊</span><span class="tone-name">Friendly</span>
+      <span class="tone-desc">Warm & approachable</span>
+    </button>
+    <button class="tone-btn" data-tone="formal" onclick="selectTone(this)">
+      <span class="tone-emoji">💼</span><span class="tone-name">Formal</span>
+      <span class="tone-desc">Professional & polished</span>
+    </button>
+    <button class="tone-btn" data-tone="empathetic" onclick="selectTone(this)">
+      <span class="tone-emoji">🤝</span><span class="tone-name">Empathetic</span>
+      <span class="tone-desc">Understanding & caring</span>
+    </button>
+    <button class="tone-btn" data-tone="concise" onclick="selectTone(this)">
+      <span class="tone-emoji">⚡</span><span class="tone-name">Concise</span>
+      <span class="tone-desc">Short & sharp</span>
+    </button>
+  </div>
+
+  <!-- Language -->
+  <div class="label">Reply Language</div>
+  <div class="lang-wrap" id="lang-wrap">
+    <button class="lang-btn active" data-lang="English"    onclick="selectLang(this)">🇺🇸 English</button>
+    <button class="lang-btn" data-lang="Spanish"           onclick="selectLang(this)">🇪🇸 Spanish</button>
+    <button class="lang-btn" data-lang="French"            onclick="selectLang(this)">🇫🇷 French</button>
+    <button class="lang-btn" data-lang="German"            onclick="selectLang(this)">🇩🇪 German</button>
+    <button class="lang-btn" data-lang="Portuguese"        onclick="selectLang(this)">🇧🇷 Portuguese</button>
+    <button class="lang-btn" data-lang="Arabic"            onclick="selectLang(this)">🇸🇦 Arabic</button>
+    <button class="lang-btn" data-lang="Chinese"           onclick="selectLang(this)">🇨🇳 Chinese</button>
+    <button class="lang-btn" data-lang="Japanese"          onclick="selectLang(this)">🇯🇵 Japanese</button>
+  </div>
+
+  <!-- Custom context (Pro/Agency) -->
+  <div id="context-wrap">
+    <div class="context-label-row">
+      <div class="label" style="margin:0">Business Context</div>
+      <span class="pro-pip">PRO</span>
+    </div>
+    <textarea id="context-input" class="context-textarea"
+      placeholder="e.g. We're a premium skincare brand. Always offer a replacement or refund. Never admit legal fault."></textarea>
+  </div>
+
+  <hr class="divider"/>
+
+  <!-- Input -->
+  <div class="label">Customer Message</div>
+  <div class="input-wrap">
+    <textarea id="customer-msg" class="app-textarea"
+      placeholder="Paste the customer's message here..."
+      rows="5" oninput="updateCharCount(this)"></textarea>
+    <span class="char-count" id="char-count">0 / 2000</span>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button class="generate-btn" id="gen-btn" onclick="generateReply()">
+      <span id="gen-icon">✦</span>
+      <span id="gen-label">Generate Reply</span>
+    </button>
+    <button class="regen-btn" id="regen-btn" onclick="generateReply()">↻ Regenerate</button>
+    <span class="shortcut-hint">⌘ + Enter</span>
+  </div>
+
+  <div class="error-box" id="error-box"></div>
+  <div id="reply-output"></div>
+
+  <!-- History -->
+  <div class="history-section" id="history-section" style="display:none">
+    <div class="history-header">
+      <div class="label" style="margin:0">Recent Replies</div>
+      <button class="clear-btn" onclick="clearHistory()">Clear all</button>
+    </div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+
+  <!-- Upgrade nudge (Starter only) -->
+  <div class="upgrade-nudge" id="upgrade-nudge" style="display:none">
+    <div class="upgrade-nudge-text">
+      <strong>🚀 Ready for more?</strong>
+      Pro unlocks unlimited replies, all 8 languages, all 4 tones + custom business context.
+    </div>
+    <a href="YOUR_GUMROAD_PRO_LINK" class="upgrade-link" target="_blank">Upgrade to Pro →</a>
+  </div>
+
+</div>
+</div>
+
+<script>
+// ══ CONFIG ══
+const WORKER_URL = 'YOUR_WORKER_URL/generate';
+
+// ══ TIERS ══
+const TIERS = {
+  starter: {
+    name: 'Starter', label: '⚡ Starter', badgeClass: 'starter',
+    dailyLimit: 10,
+    tones: ['friendly', 'formal'],
+    languages: ['English', 'Spanish', 'French'],
+    historyLimit: 5,
+    customContext: false,
+  },
+  pro: {
+    name: 'Pro', label: '✦ Pro', badgeClass: 'pro',
+    dailyLimit: Infinity,
+    tones: ['friendly', 'formal', 'empathetic', 'concise'],
+    languages: ['English','Spanish','French','German','Portuguese','Arabic','Chinese','Japanese'],
+    historyLimit: 20,
+    customContext: true,
+  },
+  agency: {
+    name: 'Agency', label: '◈ Agency', badgeClass: 'agency',
+    dailyLimit: Infinity,
+    tones: ['friendly', 'formal', 'empathetic', 'concise'],
+    languages: ['English','Spanish','French','German','Portuguese','Arabic','Chinese','Japanese'],
+    historyLimit: 20,
+    customContext: true,
+  },
+};
+
+// ══ ACCESS CODES ══
+// Add more as you sell — 'CODE': 'tier'
+const ACCESS_CODES = {
+  // Starter ($49)
+  'REPLY-S01-2026': 'starter', 'REPLY-S02-2026': 'starter',
+  'REPLY-S03-2026': 'starter', 'REPLY-S04-2026': 'starter',
+  'REPLY-S05-2026': 'starter', 'REPLY-S06-2026': 'starter',
+  'REPLY-S07-2026': 'starter', 'REPLY-S08-2026': 'starter',
+  'REPLY-S09-2026': 'starter', 'REPLY-S10-2026': 'starter',
+  // Pro ($99)
+  'REPLY-P01-2026': 'pro', 'REPLY-P02-2026': 'pro',
+  'REPLY-P03-2026': 'pro', 'REPLY-P04-2026': 'pro',
+  'REPLY-P05-2026': 'pro', 'REPLY-P06-2026': 'pro',
+  'REPLY-P07-2026': 'pro', 'REPLY-P08-2026': 'pro',
+  'REPLY-P09-2026': 'pro', 'REPLY-P10-2026': 'pro',
+  // Agency ($149)
+  'REPLY-A01-2026': 'agency', 'REPLY-A02-2026': 'agency',
+  'REPLY-A03-2026': 'agency', 'REPLY-A04-2026': 'agency',
+  'REPLY-A05-2026': 'agency', 'REPLY-A06-2026': 'agency',
+  'REPLY-A07-2026': 'agency', 'REPLY-A08-2026': 'agency',
+  'REPLY-A09-2026': 'agency', 'REPLY-A10-2026': 'agency',
+};
+
+const STORAGE_KEY = 'replyai_session';
+const USAGE_KEY   = 'replyai_usage';
+const HIST_KEY    = 'replyai_history';
+
+const TONE_META = {
+  friendly:   {emoji:'😊'}, formal:     {emoji:'💼'},
+  empathetic: {emoji:'🤝'}, concise:    {emoji:'⚡'},
+};
+
+let activeTone = 'friendly', activeLang = 'English';
+let currentReply = '', editMode = false;
+let tier = null, replyHistory = [];
+
+// ══ GATE ══
+function checkCode() {
+  const code = document.getElementById('gate-input').value.trim().toUpperCase();
+  const tierKey = ACCESS_CODES[code];
+  if (!tierKey) {
+    const inp = document.getElementById('gate-input');
+    inp.classList.add('shake');
+    document.getElementById('gate-err').textContent = 'Invalid code. Check your receipt email and try again.';
+    setTimeout(() => inp.classList.remove('shake'), 400);
+    return;
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ code, tierKey }));
+  bootApp(tierKey);
+}
+
+function bootApp(tierKey) {
+  tier = TIERS[tierKey];
+  document.getElementById('gate').style.display = 'none';
+  document.getElementById('app').style.display  = 'block';
+  applyTier();
+  replyHistory = JSON.parse(localStorage.getItem(HIST_KEY) || '[]');
+  renderHistory();
+}
+
+// ══ APPLY TIER ══
+function applyTier() {
+  // Badge
+  const badge = document.getElementById('tier-badge');
+  badge.textContent = tier.label;
+  badge.className = `tier-badge ${tier.badgeClass}`;
+
+  // Usage bar (Starter)
+  if (tier.dailyLimit !== Infinity) {
+    document.getElementById('usage-bar').style.display = 'block';
+    renderUsageBar();
+  }
+
+  // Lock tones
+  document.querySelectorAll('.tone-btn').forEach(btn => {
+    const t = btn.dataset.tone;
+    if (!tier.tones.includes(t)) {
+      btn.classList.add('locked-item');
+      const pip = document.createElement('span');
+      pip.className = 'tone-lock'; pip.textContent = '🔒';
+      btn.appendChild(pip);
+    }
+  });
+
+  // Set default active tone
+  activeTone = tier.tones[0];
+  document.querySelectorAll('.tone-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.tone === activeTone && !b.classList.contains('locked-item'))
+  );
+
+  // Lock languages
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    if (!tier.languages.includes(btn.dataset.lang)) btn.classList.add('locked-item');
+  });
+
+  // Custom context
+  if (tier.customContext) document.getElementById('context-wrap').style.display = 'block';
+
+  // Upgrade nudge
+  if (tier.name === 'Starter') document.getElementById('upgrade-nudge').style.display = 'flex';
+}
+
+// ══ USAGE ══
+function getTodayKey() { return new Date().toISOString().slice(0,10); }
+function getUsage() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(USAGE_KEY) || '{}');
+    if (obj.date !== getTodayKey()) return { date: getTodayKey(), count: 0 };
+    return obj;
+  } catch { return { date: getTodayKey(), count: 0 }; }
+}
+function incrementUsage() {
+  const u = getUsage(); u.count++;
+  localStorage.setItem(USAGE_KEY, JSON.stringify(u));
+  renderUsageBar();
+}
+function isLimitReached() {
+  if (tier.dailyLimit === Infinity) return false;
+  return getUsage().count >= tier.dailyLimit;
+}
+function renderUsageBar() {
+  if (tier.dailyLimit === Infinity) return;
+  const { count } = getUsage();
+  const pct = Math.min((count / tier.dailyLimit) * 100, 100);
+  const cls = pct >= 100 ? 'full' : pct >= 70 ? 'warn' : 'ok';
+  document.getElementById('usage-count-label').textContent = `${count} / ${tier.dailyLimit} today`;
+  document.getElementById('usage-count-label').className = `usage-count ${cls}`;
+  document.getElementById('usage-fill').className = `usage-fill ${cls}`;
+  document.getElementById('usage-fill').style.width = `${pct}%`;
+  if (count >= tier.dailyLimit) {
+    document.getElementById('limit-wall').style.display = 'block';
+    const btn = document.getElementById('gen-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span id="gen-icon">🔒</span><span id="gen-label">Daily Limit Reached</span>';
+  }
+}
+
+// ══ SELECTORS ══
+function selectTone(btn) {
+  if (btn.classList.contains('locked-item')) return;
+  document.querySelectorAll('.tone-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); activeTone = btn.dataset.tone;
+}
+function selectLang(btn) {
+  if (btn.classList.contains('locked-item')) return;
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); activeLang = btn.dataset.lang;
+}
+function updateCharCount(ta) {
+  if (ta.value.length > 2000) ta.value = ta.value.slice(0,2000);
+  document.getElementById('char-count').textContent = `${ta.value.length} / 2000`;
+}
+
+// ══ GENERATE ══
+async function generateReply() {
+  if (isLimitReached()) return;
+  const msg = document.getElementById('customer-msg').value.trim();
+  if (!msg) {
+    const ta = document.getElementById('customer-msg');
+    ta.style.borderColor = 'rgba(212,80,80,0.4)';
+    setTimeout(() => ta.style.borderColor='', 800); ta.focus(); return;
+  }
+  const genBtn = document.getElementById('gen-btn');
+  const regenBtn = document.getElementById('regen-btn');
+  const errorBox = document.getElementById('error-box');
+  const context = tier.customContext ? document.getElementById('context-input').value.trim() : '';
+
+  genBtn.disabled = true; regenBtn.disabled = true;
+  document.getElementById('gen-icon').innerHTML = '<span class="spinner"></span>';
+  document.getElementById('gen-label').textContent = 'Generating...';
+  errorBox.style.display = 'none';
+  document.getElementById('reply-output').innerHTML = '';
+  editMode = false;
+
+  try {
+    const res = await fetch(WORKER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, tone: activeTone, language: activeLang, context: context||undefined }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Request failed');
+    currentReply = data.reply || '';
+    if (!currentReply) throw new Error('Empty response');
+    incrementUsage();
+    renderReply(currentReply);
+    saveToHistory(msg, currentReply);
+    regenBtn.style.display = 'flex'; regenBtn.disabled = false;
+  } catch (err) {
+    errorBox.textContent = err.message || 'Failed to generate. Please try again.';
+    errorBox.style.display = 'block';
+  } finally {
+    if (!isLimitReached()) {
+      genBtn.disabled = false;
+      document.getElementById('gen-icon').textContent = '✦';
+      document.getElementById('gen-label').textContent = 'Generate Reply';
+    }
+  }
+}
+
+// ══ REPLY ══
+function renderReply(text) {
+  const toneLabel = activeTone.charAt(0).toUpperCase() + activeTone.slice(1);
+  document.getElementById('reply-output').innerHTML = `
+    <div class="reply-card" id="reply-card">
+      <div class="reply-card-header">
+        <div class="reply-card-label">Reply Ready</div>
+        <div class="reply-actions">
+          <button class="icon-btn" id="edit-btn" onclick="toggleEdit()">✎ Edit</button>
+          <button class="icon-btn" id="copy-btn" onclick="copyReply()">⧉ Copy</button>
+        </div>
+      </div>
+      <div id="reply-body" class="reply-body">${escapeHtml(text)}</div>
+      <textarea id="reply-edit" class="reply-edit-area" oninput="currentReply=this.value"></textarea>
+      <div class="reply-footer">
+        <span class="reply-tag">${TONE_META[activeTone]?.emoji} ${toneLabel}</span>
+        <span class="reply-tag">🌐 ${activeLang}</span>
+        <span class="reply-tag">⚡ Just now</span>
+      </div>
+    </div>`;
+  document.getElementById('reply-card').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+function toggleEdit() {
+  const body=document.getElementById('reply-body'), area=document.getElementById('reply-edit'), btn=document.getElementById('edit-btn');
+  editMode=!editMode;
+  if(editMode){area.value=currentReply;body.style.display='none';area.style.display='block';area.focus();btn.textContent='✓ Done';}
+  else{currentReply=area.value;body.innerHTML=escapeHtml(currentReply);body.style.display='block';area.style.display='none';btn.textContent='✎ Edit';}
+}
+function copyReply() {
+  const text = editMode ? document.getElementById('reply-edit').value : currentReply;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn=document.getElementById('copy-btn');
+    btn.textContent='✓ Copied!'; btn.classList.add('copied');
+    setTimeout(()=>{btn.textContent='⧉ Copy';btn.classList.remove('copied');},2000);
+  });
+}
+
+// ══ HISTORY ══
+function saveToHistory(msg, reply) {
+  const item={id:Date.now(),msg:msg.slice(0,100),reply,tone:activeTone,lang:activeLang,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
+  replyHistory.unshift(item);
+  if(replyHistory.length > tier.historyLimit) replyHistory=replyHistory.slice(0,tier.historyLimit);
+  localStorage.setItem(HIST_KEY, JSON.stringify(replyHistory));
+  renderHistory();
+}
+function renderHistory() {
+  const section=document.getElementById('history-section'), list=document.getElementById('history-list');
+  if(!replyHistory.length){section.style.display='none';return;}
+  section.style.display='block';
+  list.innerHTML=replyHistory.map(item=>`
+    <div class="history-item" onclick="restoreHistory(${item.id})">
+      <div class="history-msg">${escapeHtml(item.msg)}${item.msg.length>=100?'…':''}</div>
+      <div class="history-meta"><span>${TONE_META[item.tone]?.emoji||''} ${item.tone}</span><span>${item.lang}</span><span>${item.time}</span></div>
+    </div>`).join('');
+}
+function restoreHistory(id) {
+  const item=replyHistory.find(h=>h.id===id); if(!item) return;
+  currentReply=item.reply; renderReply(item.reply);
+  activeTone=item.tone; activeLang=item.lang;
+  document.querySelectorAll('.tone-btn').forEach(b=>b.classList.toggle('active',b.dataset.tone===item.tone&&!b.classList.contains('locked-item')));
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('active',b.dataset.lang===item.lang&&!b.classList.contains('locked-item')));
+}
+function clearHistory() {
+  replyHistory=[]; localStorage.removeItem(HIST_KEY); renderHistory();
+}
+
+// ══ KEYBOARD ══
+document.addEventListener('keydown', e => {
+  if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();generateReply();}
+});
+
+// ══ INIT ══
+(function(){
+  const saved=localStorage.getItem(STORAGE_KEY);
+  if(saved){
+    try{const{tierKey}=JSON.parse(saved);if(TIERS[tierKey]){bootApp(tierKey);return;}}catch(e){}
+  }
+  document.getElementById('gate').style.display='flex';
+  setTimeout(()=>document.getElementById('gate-input').focus(),200);
+})();
+</script>
+</body>
+</html>
